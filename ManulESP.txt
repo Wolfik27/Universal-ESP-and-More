@@ -1,0 +1,640 @@
+-- ============ ManulHub Universal by Manul ============
+local CFG = {
+    menuPos = UDim2.new(0.02, 0, 0.05, 0),
+    btnPos  = UDim2.new(0.02, 0, 0.05, 0),
+    esp = {
+        enabled=true, teamCheck=true, teamEsp=true, distance=800, color=Color3.fromRGB(0,255,102),
+        box=true, skeleton=true, nick=true, hp=true, tracer=false, fill=false, highlight=true
+    },
+    speed=16, speedEnabled=false,
+    fov=90, quality=8,
+    hitbox=1, hitboxEnabled=false,
+    fps=false, infJump=false, fly=false, noclip=false, antiAfk=false,
+    rtx=false, potato=false, fullbright=false, noFog=false, noParticles=false,
+    autoHop=false
+}
+
+local Players=game:GetService("Players")
+local RunService=game:GetService("RunService")
+local UIS=game:GetService("UserInputService")
+local Lighting=game:GetService("Lighting")
+local Workspace=game:GetService("Workspace")
+local CoreGui=game:GetService("CoreGui")
+local TPS=game:GetService("TeleportService")
+local LP=Players.LocalPlayer
+local Cam=Workspace.CurrentCamera
+local DrawingAPI = (typeof(Drawing)=='table') and Drawing or nil
+
+local ScreenGui=Instance.new("ScreenGui")
+ScreenGui.Name="ManulHub"
+ScreenGui.ResetOnSpawn=false
+ScreenGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent=CoreGui
+
+local function new(cls,props)
+    local o=Instance.new(cls)
+    for k,v in pairs(props or {}) do o[k]=v end
+    return o
+end
+
+local W, H = 760, 420
+local Menu=new("Frame",{
+    Parent=ScreenGui, Size=UDim2.new(0,W,0,H), Position=CFG.menuPos,
+    BackgroundColor3=Color3.fromRGB(10,10,10), BorderSizePixel=0, Active=true
+})
+new("UIStroke",{Parent=Menu, Color=Color3.fromRGB(0,255,102), Thickness=1.5, Transparency=0})
+new("UICorner",{Parent=Menu, CornerRadius=UDim.new(0,10)})
+
+local Title=new("TextLabel",{
+    Parent=Menu, Size=UDim2.new(1,-50,0,40), Position=UDim2.new(0,14,0,0),
+    BackgroundTransparency=1, Text="ManulHub", TextColor3=Color3.fromRGB(0,255,102),
+    Font=Enum.Font.GothamBold, TextSize=22, TextXAlignment=Enum.TextXAlignment.Left
+})
+
+local CloseBtn=new("TextButton",{
+    Parent=Menu, Size=UDim2.new(0,34,0,34), Position=UDim2.new(1,-44,0,3),
+    BackgroundColor3=Color3.fromRGB(20,20,20), Text="X", TextColor3=Color3.fromRGB(0,255,102),
+    Font=Enum.Font.GothamBold, TextSize=18, BorderSizePixel=0
+})
+new("UICorner",{Parent=CloseBtn, CornerRadius=UDim.new(0,8)})
+new("UIStroke",{Parent=CloseBtn, Color=Color3.fromRGB(0,255,102), Thickness=1})
+
+local MiniBtn=new("TextButton",{
+    Parent=ScreenGui, Size=UDim2.new(0,52,0,52), Position=CFG.btnPos,
+    BackgroundColor3=Color3.fromRGB(10,10,10), Text="M",
+    TextColor3=Color3.fromRGB(0,255,102), Font=Enum.Font.GothamBold, TextSize=24,
+    BorderSizePixel=0, Visible=false, Active=true
+})
+new("UICorner",{Parent=MiniBtn, CornerRadius=UDim.new(1,0)})
+local miniStroke=new("UIStroke",{Parent=MiniBtn, Color=Color3.fromRGB(0,255,102), Thickness=2, Transparency=0})
+task.spawn(function()
+    while MiniBtn.Parent do
+        task.wait(0.4); miniStroke.Transparency=0.5
+        task.wait(0.4); miniStroke.Transparency=0
+    end
+end)
+
+local function makeDrag(frame, handle)
+    local dragging, dragStart, startPos
+    handle.InputBegan:Connect(function(inp)
+        if inp.UserInputType==Enum.UserInputType.MouseButton1 or inp.UserInputType==Enum.UserInputType.Touch then
+            dragging=true; dragStart=inp.Position; startPos=frame.Position
+            inp.Changed:Connect(function()
+                if inp.UserInputState==Enum.UserInputState.End then dragging=false end
+            end)
+        end
+    end)
+    UIS.InputChanged:Connect(function(inp)
+        if dragging and (inp.UserInputType==Enum.UserInputType.MouseMovement or inp.UserInputType==Enum.UserInputType.Touch) then
+            local delta=inp.Position-dragStart
+            frame.Position=UDim2.new(startPos.X.Scale,startPos.X.Offset+delta.X,startPos.Y.Scale,startPos.Y.Offset+delta.Y)
+        end
+    end)
+end
+makeDrag(Menu, Title)
+makeDrag(MiniBtn, MiniBtn)
+
+CloseBtn.MouseButton1Click:Connect(function()
+    Menu.Visible=false; MiniBtn.Visible=true; MiniBtn.Position=Menu.Position
+end)
+MiniBtn.MouseButton1Click:Connect(function()
+    Menu.Visible=true; MiniBtn.Visible=false; Menu.Position=MiniBtn.Position
+end)
+
+local TabsPanel=new("Frame",{
+    Parent=Menu, Size=UDim2.new(0,130,1,-60), Position=UDim2.new(0,12,0,48),
+    BackgroundColor3=Color3.fromRGB(16,16,16), BorderSizePixel=0
+})
+new("UICorner",{Parent=TabsPanel, CornerRadius=UDim.new(0,8)})
+new("UIListLayout",{Parent=TabsPanel, Padding=UDim.new(0,6), SortOrder=Enum.SortOrder.LayoutOrder, HorizontalAlignment=Enum.HorizontalAlignment.Center})
+
+local ContentPanel=new("Frame",{
+    Parent=Menu, Size=UDim2.new(1,-160,1,-60), Position=UDim2.new(0,150,0,48),
+    BackgroundColor3=Color3.fromRGB(12,12,12), BorderSizePixel=0
+})
+new("UICorner",{Parent=ContentPanel, CornerRadius=UDim.new(0,8)})
+
+local Scroll=new("ScrollingFrame",{
+    Parent=ContentPanel, Size=UDim2.new(1,-12,1,-12), Position=UDim2.new(0,6,0,6),
+    BackgroundTransparency=1, BorderSizePixel=0,
+    ScrollBarThickness=4, ScrollBarImageColor3=Color3.fromRGB(0,255,102),
+    CanvasSize=UDim2.new(0,0,0,0), AutomaticCanvasSize=Enum.AutomaticSize.Y,
+    ScrollingDirection=Enum.ScrollingDirection.Y
+})
+new("UIListLayout",{Parent=Scroll, Padding=UDim.new(0,7), SortOrder=Enum.SortOrder.LayoutOrder})
+
+local function section(name)
+    return new("TextLabel",{Parent=Scroll, Size=UDim2.new(1,0,0,26), BackgroundTransparency=1,
+        Text="— "..name.." —", TextColor3=Color3.fromRGB(0,255,102),
+        Font=Enum.Font.GothamBold, TextSize=14, TextXAlignment=Enum.TextXAlignment.Left})
+end
+local function toggle(label, default, cb)
+    local row=new("Frame",{Parent=Scroll, Size=UDim2.new(1,0,0,32), BackgroundTransparency=1})
+    new("TextLabel",{Parent=row, Size=UDim2.new(1,-55,1,0), BackgroundTransparency=1,
+        Text=label, TextColor3=Color3.fromRGB(220,220,220), Font=Enum.Font.Gotham, TextSize=14,
+        TextXAlignment=Enum.TextXAlignment.Left})
+    local btn=new("TextButton",{Parent=row, Size=UDim2.new(0,44,0,24), Position=UDim2.new(1,-44,0.5,-12),
+        BackgroundColor3=default and Color3.fromRGB(0,255,102) or Color3.fromRGB(40,40,40),
+        Text="", BorderSizePixel=0})
+    new("UICorner",{Parent=btn, CornerRadius=UDim.new(0,12)})
+    local state=default
+    btn.MouseButton1Click:Connect(function()
+        state=not state
+        btn.BackgroundColor3=state and Color3.fromRGB(0,255,102) or Color3.fromRGB(40,40,40)
+        cb(state)
+    end)
+    return btn
+end
+local function button(label, cb)
+    local b=new("TextButton",{Parent=Scroll, Size=UDim2.new(1,0,0,36),
+        BackgroundColor3=Color3.fromRGB(0,255,102), Text=label,
+        TextColor3=Color3.fromRGB(10,10,10), Font=Enum.Font.GothamBold, TextSize=14,
+        BorderSizePixel=0})
+    new("UICorner",{Parent=b, CornerRadius=UDim.new(0,8)})
+    b.MouseButton1Click:Connect(cb)
+    return b
+end
+local function slider(label, min, max, default, cb)
+    local row=new("Frame",{Parent=Scroll, Size=UDim2.new(1,0,0,46), BackgroundTransparency=1})
+    local lbl=new("TextLabel",{Parent=row, Size=UDim2.new(1,0,0,20), BackgroundTransparency=1,
+        Text=label..": "..tostring(default), TextColor3=Color3.fromRGB(220,220,220),
+        Font=Enum.Font.Gotham, TextSize=14, TextXAlignment=Enum.TextXAlignment.Left})
+    local bar=new("TextButton",{Parent=row, Size=UDim2.new(1,0,0,8), Position=UDim2.new(0,0,0,26),
+        BackgroundColor3=Color3.fromRGB(40,40,40), Text="", BorderSizePixel=0})
+    new("UICorner",{Parent=bar, CornerRadius=UDim.new(0,4)})
+    local fill=new("Frame",{Parent=bar, Size=UDim2.new((default-min)/(max-min),0,1,0),
+        BackgroundColor3=Color3.fromRGB(0,255,102), BorderSizePixel=0})
+    new("UICorner",{Parent=fill, CornerRadius=UDim.new(0,4)})
+    local dragging=false
+    local function setFromX(x)
+        local pct=math.clamp((x-bar.AbsolutePosition.X)/bar.AbsoluteSize.X,0,1)
+        local val=math.floor(min+(max-min)*pct+0.5)
+        fill.Size=UDim2.new(pct,0,1,0)
+        lbl.Text=label..": "..tostring(val)
+        cb(val)
+    end
+    bar.InputBegan:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then
+            dragging=true; setFromX(i.Position.X)
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if dragging and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then
+            setFromX(i.Position.X)
+        end
+    end)
+    UIS.InputEnded:Connect(function(i)
+        if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then dragging=false end
+    end)
+    return {row=row, bar=bar, lbl=lbl}
+end
+local function colorPick(label, default, cb)
+    local colors={Color3.fromRGB(255,60,60),Color3.fromRGB(0,255,102),Color3.fromRGB(0,200,255),
+        Color3.fromRGB(255,230,0),Color3.fromRGB(255,0,255),Color3.fromRGB(255,255,255)}
+    local row=new("Frame",{Parent=Scroll, Size=UDim2.new(1,0,0,34), BackgroundTransparency=1})
+    new("TextLabel",{Parent=row, Size=UDim2.new(1,-150,1,0), BackgroundTransparency=1,
+        Text=label, TextColor3=Color3.fromRGB(220,220,220), Font=Enum.Font.Gotham, TextSize=14,
+        TextXAlignment=Enum.TextXAlignment.Left})
+    for i,c in ipairs(colors) do
+        local b=new("TextButton",{Parent=row, Size=UDim2.new(0,20,0,20),
+            Position=UDim2.new(1,-(7-i)*23,0.5,-10), BackgroundColor3=c, Text="", BorderSizePixel=0})
+        new("UICorner",{Parent=b, CornerRadius=UDim.new(0,5)})
+        b.MouseButton1Click:Connect(function() cb(c) end)
+    end
+    cb(default)
+end
+
+local fpsBackup={}
+local function fpsBoost(on)
+    if on then
+        for _,v in ipairs(Lighting:GetChildren()) do
+            if v:IsA("PostEffect") or v:IsA("Sky") or v:IsA("Atmosphere") or v:IsA("Clouds") then
+                fpsBackup[v]=v.Enabled; v.Enabled=false
+            end
+        end
+        if Workspace:FindFirstChild("Terrain") then pcall(function() Workspace.Terrain:SetDetail(0) end) end
+        if sethiddenproperty then pcall(function() sethiddenproperty(Lighting,"EnvironmentDiffuseScale",0) end) end
+    else
+        for v,e in pairs(fpsBackup) do if v.Parent then v.Enabled=e end end
+        fpsBackup={}
+        if Workspace:FindFirstChild("Terrain") then pcall(function() Workspace.Terrain:SetDetail(3) end) end
+    end
+end
+
+UIS.JumpRequest:Connect(function()
+    if CFG.infJump then
+        local h=LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+        if h then h.Jump=true end
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    if not CFG.speedEnabled then return end
+    local h=LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+    if h and h.WalkSpeed~=CFG.speed then h.WalkSpeed=CFG.speed end
+end)
+
+local cc = nil
+local function applyGraphics()
+    if CFG.potato then
+        Lighting.Ambient=Color3.fromRGB(255,255,255)
+        Lighting.OutdoorAmbient=Color3.fromRGB(255,255,255)
+        Lighting.Brightness=2
+        Lighting.FogEnd=1e6; Lighting.FogStart=1e6
+        pcall(function() Settings().Rendering.QualityLevel=1 end)
+        if cc then cc:Destroy(); cc=nil end
+        return
+    end
+    if CFG.rtx then
+        Lighting.Ambient=Color3.fromRGB(200,200,200)
+        Lighting.OutdoorAmbient=Color3.fromRGB(200,200,200)
+        Lighting.Brightness=2.5
+        Lighting.FogEnd=1e6; Lighting.FogStart=1e6
+        pcall(function() Settings().Rendering.QualityLevel=8 end)
+        if not cc then
+            cc=Instance.new("ColorCorrectionEffect")
+            cc.Name="RTX_CC"; cc.Parent=Lighting
+        end
+        cc.Saturation=0.1; cc.Contrast=0.05; cc.Brightness=0.02
+    else
+        Lighting.Ambient=Color3.fromRGB(70,70,70)
+        Lighting.OutdoorAmbient=Color3.fromRGB(128,128,128)
+        Lighting.Brightness=2
+        Lighting.FogEnd=100000; Lighting.FogStart=0
+        pcall(function() Settings().Rendering.QualityLevel=CFG.quality end)
+        if cc then cc:Destroy(); cc=nil end
+    end
+    if CFG.fullbright then
+        Lighting.Ambient=Color3.fromRGB(255,255,255)
+        Lighting.OutdoorAmbient=Color3.fromRGB(255,255,255)
+        Lighting.Brightness=3
+    end
+    if CFG.noFog then Lighting.FogEnd=1e6; Lighting.FogStart=1e6 end
+    if CFG.noParticles then
+        for _,d in ipairs(Workspace:GetDescendants()) do
+            if d:IsA("ParticleEmitter") then d.Enabled=false end
+        end
+    end
+    if Cam then Cam.FieldOfView=CFG.fov end
+end
+
+local function setFly(on)
+    local char=LP.Character; if not char then return end
+    local hrp=char:FindFirstChild("HumanoidRootPart"); if not hrp then return end
+    if on then
+        local v=Instance.new("BodyVelocity",hrp); v.Name="FlyVel"
+        v.MaxForce=Vector3.new(1e5,1e5,1e5); v.Velocity=Vector3.zero
+        local bf=Instance.new("BodyForce",hrp); bf.Name="FlyBF"
+        bf.Force=Vector3.new(0,workspace.Gravity*hrp:GetMass(),0)
+    else
+        for _,n in ipairs({"FlyVel","FlyBF"}) do
+            local o=hrp:FindFirstChild(n); if o then o:Destroy() end
+        end
+    end
+end
+RunService.RenderStepped:Connect(function()
+    if not CFG.fly then return end
+    local char=LP.Character; local hrp=char and char:FindFirstChild("HumanoidRootPart")
+    local vel=hrp and hrp:FindFirstChild("FlyVel")
+    if hrp and vel then
+        local dir=Vector3.zero
+        if UIS:IsKeyDown(Enum.KeyCode.W) then dir+=Cam.CFrame.LookVector end
+        if UIS:IsKeyDown(Enum.KeyCode.S) then dir-=Cam.CFrame.LookVector end
+        if UIS:IsKeyDown(Enum.KeyCode.A) then dir-=Cam.CFrame.RightVector end
+        if UIS:IsKeyDown(Enum.KeyCode.D) then dir+=Cam.CFrame.RightVector end
+        if UIS:IsKeyDown(Enum.KeyCode.Space) then dir+=Vector3.new(0,1,0) end
+        if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then dir-=Vector3.new(0,1,0) end
+        vel.Velocity = dir.Magnitude>0 and dir.Unit*CFG.speed*3 or Vector3.zero
+    end
+end)
+
+RunService.Stepped:Connect(function()
+    if CFG.noclip and LP.Character then
+        for _,p in ipairs(LP.Character:GetDescendants()) do
+            if p:IsA("BasePart") then p.CanCollide=false end
+        end
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(60)
+        if CFG.antiAfk then pcall(function() game:GetService("VirtualUser"):CaptureController() end) end
+    end
+end)
+
+local function serverHop()
+    local placeId = game.PlaceId
+    local ok = pcall(function()
+        local servers = TPS:GetPublicServers(placeId)
+        if servers and #servers>0 then
+            local pick = servers[math.random(1,#servers)]
+            TPS:TeleportToPrivateServer(placeId, pick.Id, {LP})
+        else
+            TPS:Teleport(placeId, LP)
+        end
+    end)
+    if not ok then pcall(function() TPS:Teleport(placeId, LP) end) end
+end
+
+LP.OnTeleport:Connect(function(state)
+    if state==Enum.TeleportState.Failed and CFG.autoHop then
+        task.wait(2); serverHop()
+    end
+end)
+
+local espCache={}
+local function teamColor(player)
+    if not CFG.esp.teamCheck then return CFG.esp.color end
+    if player.Team == LP.Team then return Color3.fromRGB(0,255,102) end
+    return Color3.fromRGB(255,60,60)
+end
+local function shouldDraw(player)
+    if player==LP then return false end
+    if CFG.esp.teamCheck and player.Team==LP.Team then
+        return CFG.esp.teamEsp
+    end
+    return true
+end
+local function mkLine()
+    if DrawingAPI then
+        local l=DrawingAPI.new("Line"); l.Thickness=1.5; l.Color=CFG.esp.color; l.Visible=false
+        return {type="draw", obj=l}
+    else
+        local f=new("Frame",{Parent=ScreenGui, BackgroundColor3=CFG.esp.color, BorderSizePixel=0, Visible=false})
+        return {type="frame", obj=f}
+    end
+end
+local function mkBox()
+    if DrawingAPI then
+        local r=DrawingAPI.new("Square"); r.Thickness=1.5; r.Filled=false; r.Color=CFG.esp.color; r.Visible=false
+        return {type="draw", obj=r}
+    else
+        local f=new("Frame",{Parent=ScreenGui, BackgroundColor3=Color3.new(), BorderSizePixel=1, Visible=false})
+        new("UIStroke",{Parent=f, Color=CFG.esp.color, Thickness=1.5})
+        return {type="frame", obj=f}
+    end
+end
+local function mkText()
+    if DrawingAPI then
+        local t=DrawingAPI.new("Text"); t.Size=13; t.Color=Color3.fromRGB(255,255,255); t.Visible=false
+        t.Font=2; t.Center=true; t.Outline=true; t.OutlineColor=Color3.new()
+        return {type="draw", obj=t}
+    else
+        local l=new("TextLabel",{Parent=ScreenGui, BackgroundTransparency=1, TextColor3=Color3.new(1,1,1),
+            Font=Enum.Font.GothamBold, TextSize=12, Visible=false, TextStrokeTransparency=0,
+            TextStrokeColor3=Color3.new(), Size=UDim2.new(0,150,0,16)})
+        return {type="frame", obj=l}
+    end
+end
+local function mkFill()
+    if DrawingAPI then
+        local r=DrawingAPI.new("Square"); r.Filled=true; r.Transparency=0.75; r.Visible=false
+        return {type="draw", obj=r}
+    else
+        local f=new("Frame",{Parent=ScreenGui, BackgroundColor3=Color3.new(1,1,1),
+            BackgroundTransparency=0.75, BorderSizePixel=0, Visible=false})
+        return {type="frame", obj=f}
+    end
+end
+local function project(vec)
+    local sp,on = Cam:WorldToViewportPoint(vec)
+    if not on then return nil end
+    return Vector2.new(sp.X, sp.Y)
+end
+local function getBox(player)
+    local char=player.Character; if not char then return end
+    local hrp=char:FindFirstChild("HumanoidRootPart"); if not hrp then return end
+    local head=char:FindFirstChild("Head"); if not head then return end
+    local dist=(hrp.Position-Cam.CFrame.Position).Magnitude
+    if dist>CFG.esp.distance then return end
+    local top=project(head.Position+Vector3.new(0,0.5,0))
+    local bot=project(hrp.Position-Vector3.new(0,3,0))
+    if not top or not bot then return end
+    local h=bot.Y-top.Y; local w=h*0.55
+    return {x=top.X-w/2, y=top.Y, w=w, h=h, dist=dist, hrp=hrp, head=head, char=char}
+end
+local function getOrCreate(player)
+    if espCache[player] then return espCache[player] end
+    local d={box=mkBox(), fill=mkFill(), nick=mkText(), hp=mkText(), tracer=mkLine(), skel={}}
+    espCache[player]=d
+    return d
+end
+local function hideAll(d)
+    if d.box.obj then d.box.obj.Visible=false end
+    if d.fill.obj then d.fill.obj.Visible=false end
+    if d.nick.obj then d.nick.obj.Visible=false end
+    if d.hp.obj then d.hp.obj.Visible=false end
+    if d.tracer.obj then d.tracer.obj.Visible=false end
+    for _,l in pairs(d.skel) do l.obj.Visible=false end
+end
+
+RunService.RenderStepped:Connect(function()
+    for p,d in pairs(espCache) do
+        if not p.Parent then hideAll(d); espCache[p]=nil end
+    end
+    for _,p in ipairs(Players:GetPlayers()) do
+        if p~=LP then
+            local d=getOrCreate(p)
+            local box=getBox(p)
+            if CFG.esp.enabled and box and shouldDraw(p) then
+                local col=teamColor(p)
+                if CFG.esp.box then
+                    local o=d.box.obj; o.Visible=true; o.Color=col
+                    if d.box.type=="draw" then
+                        o.Position=Vector2.new(box.x,box.y); o.Size=Vector2.new(box.w,box.h)
+                    else
+                        o.Position=UDim2.new(0,box.x,0,box.y); o.Size=UDim2.new(0,box.w,0,box.h); o.UIStroke.Color=col
+                    end
+                    if CFG.esp.fill then
+                        local f=d.fill.obj; f.Visible=true; f.Color=col
+                        if d.fill.type=="draw" then f.Position=Vector2.new(box.x,box.y); f.Size=Vector2.new(box.w,box.h)
+                        else f.Position=UDim2.new(0,box.x,0,box.y); f.Size=UDim2.new(0,box.w,0,box.h); f.BackgroundColor3=col end
+                    else d.fill.obj.Visible=false end
+                else d.box.obj.Visible=false; d.fill.obj.Visible=false end
+                if CFG.esp.nick then
+                    local o=d.nick.obj; o.Visible=true
+                    local txt=string.format("%s [%dm]", p.Name, math.floor(box.dist))
+                    if d.nick.type=="draw" then
+                                          o.Text=txt; o.Color=col; o.Position=Vector2.new(box.x+box.w/2, box.y-18)
+                    else
+                        o.Text=txt; o.TextColor3=col; o.Position=UDim2.new(0,box.x,0,box.y-18)
+                    end
+                else d.nick.obj.Visible=false end
+                if CFG.esp.hp then
+                    local hum=box.char:FindFirstChildOfClass("Humanoid")
+                    if hum then
+                        local pct=math.clamp(hum.Health/hum.MaxHealth,0,1)
+                        local o=d.hp.obj; o.Visible=true
+                        local hpcol=Color3.fromRGB(255*(1-pct),255*pct,0)
+                        if d.hp.type=="draw" then
+                            o.Text=string.format("%d%%",math.floor(pct*100)); o.Color=hpcol
+                            o.Position=Vector2.new(box.x+box.w+28, box.y+box.h/2)
+                        else
+                            o.Text=string.format("%d%%",math.floor(pct*100)); o.TextColor3=hpcol
+                            o.Position=UDim2.new(0,box.x+box.w+4,0,box.y+box.h/2-8)
+                        end
+                    else d.hp.obj.Visible=false end
+                else d.hp.obj.Visible=false end
+                if CFG.esp.tracer then
+                    local o=d.tracer.obj; o.Visible=true; o.Color=col
+                    local headTop=project(box.head.Position)
+                    if headTop then
+                        if d.tracer.type=="draw" then
+                            o.From=Vector2.new(Cam.ViewportSize.X/2, Cam.ViewportSize.Y); o.To=headTop
+                        else
+                            local dx=headTop.X-(Cam.ViewportSize.X/2); local dy=headTop.Y-Cam.ViewportSize.Y
+                            local len=math.sqrt(dx*dx+dy*dy); local ang=math.deg(math.atan2(dy,dx))
+                            o.Size=UDim2.new(0,len,0,1.5); o.Position=UDim2.new(0,Cam.ViewportSize.X/2,0,Cam.ViewportSize.Y)
+                            o.Rotation=ang; o.AnchorPoint=Vector2.new(0,0.5)
+                        end
+                    end
+                else d.tracer.obj.Visible=false end
+                if CFG.esp.skeleton then
+                    local parts={
+                        {"Head","UpperTorso"},{"UpperTorso","LowerTorso"},
+                        {"UpperTorso","LeftUpperArm"},{"LeftUpperArm","LeftLowerArm"},{"LeftLowerArm","LeftHand"},
+                        {"UpperTorso","RightUpperArm"},{"RightUpperArm","RightLowerArm"},{"RightLowerArm","RightHand"},
+                        {"LowerTorso","LeftUpperLeg"},{"LeftUpperLeg","LeftLowerLeg"},{"LeftLowerLeg","LeftFoot"},
+                        {"LowerTorso","RightUpperLeg"},{"RightUpperLeg","RightLowerLeg"},{"RightLowerLeg","RightFoot"}
+                    }
+                    while #d.skel<#parts do local l=mkLine(); table.insert(d.skel,l) end
+                    local idx=0
+                    for _,pair in ipairs(parts) do
+                        idx+=1
+                        local a=box.char:FindFirstChild(pair[1]); local b=box.char:FindFirstChild(pair[2])
+                        local l=d.skel[idx].obj
+                        if a and b then
+                            local pa=project(a.Position); local pb=project(b.Position)
+                            if pa and pb then
+                                l.Visible=true; l.Color=col
+                                if d.skel[idx].type=="draw" then l.From=pa; l.To=pb
+                                else
+                                    local dx=pb.X-pa.X; local dy=pb.Y-pa.Y
+                                    l.Size=UDim2.new(0,math.sqrt(dx*dx+dy*dy),0,1.5)
+                                    l.Position=UDim2.new(0,pa.X,0,pa.Y)
+                                    l.Rotation=math.deg(math.atan2(dy,dx)); l.AnchorPoint=Vector2.new(0,0.5)
+                                end
+                            else l.Visible=false end
+                        else l.Visible=false end
+                    end
+                else for _,l in ipairs(d.skel) do l.obj.Visible=false end end
+                local hl=box.char:FindFirstChild("ESP_Highlight")
+                if CFG.esp.highlight then
+                    if not hl then
+                        hl=Instance.new("Highlight"); hl.Name="ESP_Highlight"; hl.Adornee=box.char
+                        hl.FillTransparency=0.7; hl.OutlineTransparency=0
+                        hl.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop; hl.Parent=box.char
+                    end
+                    hl.FillColor=col; hl.OutlineColor=col
+                elseif hl then hl:Destroy() end
+            else
+                hideAll(d)
+                local hl=p.Character and p.Character:FindFirstChild("ESP_Highlight")
+                if hl then hl:Destroy() end
+            end
+        end
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        for _,p in ipairs(Players:GetPlayers()) do
+            if p~=LP and p.Character then
+                local hrp=p.Character:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    if CFG.hitboxEnabled and (not CFG.esp.teamCheck or p.Team~=LP.Team) and CFG.hitbox>1 then
+                        local s=Vector3.new(4*CFG.hitbox,5*CFG.hitbox,4*CFG.hitbox)
+                        if hrp.Size~=s then hrp.Size=s end
+                        hrp.Transparency=0.6; hrp.CanCollide=false
+                    else
+                        if hrp.Size~=Vector3.new(4,5,4) then hrp.Size=Vector3.new(4,5,4) end
+                        hrp.Transparency=0; hrp.CanCollide=true
+                    end
+                end
+            end
+        end
+    end
+end)
+
+local tabs = {
+    {name="ESP", builder=function()
+        section("ESP MAIN")
+        toggle("ESP Enabled", CFG.esp.enabled, function(v) CFG.esp.enabled=v end)
+        toggle("Team Check", CFG.esp.teamCheck, function(v) CFG.esp.teamCheck=v end)
+        toggle("Team ESP", CFG.esp.teamEsp, function(v) CFG.esp.teamEsp=v end)
+        slider("Distance", 50, 2000, CFG.esp.distance, function(v) CFG.esp.distance=v end)
+        colorPick("Color", CFG.esp.color, function(c) CFG.esp.color=c end)
+        section("ESP ELEMENTS")
+        toggle("Box", CFG.esp.box, function(v) CFG.esp.box=v end)
+        toggle("Fill", CFG.esp.fill, function(v) CFG.esp.fill=v end)
+        toggle("Skeleton", CFG.esp.skeleton, function(v) CFG.esp.skeleton=v end)
+        toggle("Nick", CFG.esp.nick, function(v) CFG.esp.nick=v end)
+        toggle("HP", CFG.esp.hp, function(v) CFG.esp.hp=v end)
+        toggle("Tracer", CFG.esp.tracer, function(v) CFG.esp.tracer=v end)
+        toggle("Highlight", CFG.esp.highlight, function(v) CFG.esp.highlight=v end)
+    end},
+    {name="Combat", builder=function()
+        section("HITBOX")
+        toggle("Hitbox Enabled", CFG.hitboxEnabled, function(v) CFG.hitboxEnabled=v end)
+        slider("Hitbox Size (1-10)", 1, 10, CFG.hitbox, function(v) CFG.hitbox=v end)
+    end},
+    {name="Move", builder=function()
+        section("MOVEMENT")
+        toggle("Speed Enabled", CFG.speedEnabled, function(v) CFG.speedEnabled=v end)
+        slider("Speed Value", 16, 250, CFG.speed, function(v) CFG.speed=v end)
+        toggle("Inf Jump", CFG.infJump, function(v) CFG.infJump=v end)
+        toggle("Fly (WASD+Space/Shift)", CFG.fly, function(v) CFG.fly=v; setFly(v) end)
+        toggle("Noclip", CFG.noclip, function(v) CFG.noclip=v end)
+    end},
+    {name="Graphics", builder=function()
+        section("GRAPHICS / RTX")
+        toggle("RTX (Balanced)", CFG.rtx, function(v) CFG.rtx=v; applyGraphics() end)
+        toggle("Potato Mode", CFG.potato, function(v) CFG.potato=v; applyGraphics() end)
+        toggle("Fullbright", CFG.fullbright, function(v) CFG.fullbright=v; applyGraphics() end)
+        toggle("No Fog", CFG.noFog, function(v) CFG.noFog=v; applyGraphics() end)
+        toggle("No Particles", CFG.noParticles, function(v) CFG.noParticles=v; applyGraphics() end)
+        slider("FOV", 70, 120, CFG.fov, function(v) CFG.fov=v; applyGraphics() end)
+        slider("Quality (1-21)", 1, 21, CFG.quality, function(v) CFG.quality=v; applyGraphics() end)
+    end},
+    {name="Misc", builder=function()
+        section("PERFORMANCE")
+        toggle("FPS Boost", CFG.fps, function(v) CFG.fps=v; fpsBoost(v) end)
+        toggle("Anti-AFK", CFG.antiAfk, function(v) CFG.antiAfk=v end)
+        section("SERVER")
+        button("Server Hop Now", function() serverHop() end)
+        toggle("Auto Hop on Kick", CFG.autoHop, function(v) CFG.autoHop=v end)
+    end},
+}
+
+local tabButtons={}
+local function clearScroll()
+    for _,c in ipairs(Scroll:GetChildren()) do
+        if not c:IsA("UIListLayout") then c:Destroy() end
+    end
+end
+local function switchTab(idx)
+    for i,b in ipairs(tabButtons) do
+        b.BackgroundColor3 = (i==idx) and Color3.fromRGB(0,255,102) or Color3.fromRGB(24,24,24)
+        b.TextColor3 = (i==idx) and Color3.fromRGB(10,10,10) or Color3.fromRGB(220,220,220)
+    end
+    clearScroll()
+    tabs[idx].builder()
+end
+
+for i,t in ipairs(tabs) do
+    local b=new("TextButton",{
+        Parent=TabsPanel, Size=UDim2.new(1,-16,0,44),
+        BackgroundColor3=Color3.fromRGB(24,24,24), Text=t.name,
+        TextColor3=Color3.fromRGB(220,220,220), Font=Enum.Font.GothamBold, TextSize=15,
+        BorderSizePixel=0, LayoutOrder=i
+    })
+    new("UICorner",{Parent=b, CornerRadius=UDim.new(0,8)})
+    b.MouseButton1Click:Connect(function() switchTab(i) end)
+    tabButtons[i]=b
+end
+
+switchTab(1)
+applyGraphics()
+print("[ManulHub] loaded")
